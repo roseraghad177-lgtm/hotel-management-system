@@ -1,0 +1,110 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <title>لوحة الفندق</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <style>
+    body{font-family:Arial, sans-serif; padding:10px; background:#f7f8fb;}
+    header{display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;}
+    table{width:100%; border-collapse:collapse; background:#fff;}
+    th,td{padding:8px; border:1px solid #eee; text-align:left;}
+    .controls{margin-bottom:8px;}
+    .btn{padding:6px 10px; margin-right:6px;}
+    input.inline{width:100%;}
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <strong>نظام إدارة الفندق</strong><br/>
+      <small>المستخدم: {{ user }}</small>
+    </div>
+    <div>
+      <a href="/logout">خروج</a>
+    </div>
+  </header>
+
+  <div class="controls">
+    <button id="btn-refresh" class="btn">تحديث</button>
+    <button id="btn-add" class="btn">إضافة صف جديد</button>
+  </div>
+
+  <table id="records-table">
+    <thead>
+      <tr><th>ID</th><th>عمود 1</th><th>عمود 2</th><th>عمود 3</th><th>إجراءات</th></tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+
+  <script>
+    async function fetchRecords(){
+      const res = await fetch('/api/records');
+      const data = await res.json();
+      const tbody = document.querySelector('#records-table tbody');
+      tbody.innerHTML = '';
+      data.forEach(r => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${r.id}</td>
+          <td contenteditable="true" data-field="col1">${r.col1||''}</td>
+          <td contenteditable="true" data-field="col2">${r.col2||''}</td>
+          <td contenteditable="true" data-field="col3">${r.col3||''}</td>
+          <td>
+            <button data-id="${r.id}" class="save">حفظ</button>
+            <button data-id="${r.id}" class="del">حذف</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+      attachRowEvents();
+    }
+
+    function attachRowEvents(){
+      document.querySelectorAll('.save').forEach(btn=>{
+        btn.onclick = async (e)=>{
+          const id = btn.getAttribute('data-id');
+          const tr = btn.closest('tr');
+          const col1 = tr.querySelector('[data-field="col1"]').innerText;
+          const col2 = tr.querySelector('[data-field="col2"]').innerText;
+          const col3 = tr.querySelector('[data-field="col3"]').innerText;
+          await fetch('/api/records/' + id, {
+            method:'PUT',
+            headers:{'Content-Type':'application/json'},
+            body: JSON.stringify({col1,col2,col3})
+          });
+          alert('تم الحفظ');
+          fetchRecords();
+        };
+      });
+      document.querySelectorAll('.del').forEach(btn=>{
+        btn.onclick = async ()=>{
+          if(!confirm('تأكيد الحذف؟')) return;
+          const id = btn.getAttribute('data-id');
+          await fetch('/api/records/' + id, { method:'DELETE' });
+          fetchRecords();
+        };
+      });
+    }
+
+    document.getElementById('btn-refresh').onclick = fetchRecords;
+    document.getElementById('btn-add').onclick = async ()=>{
+      const col1 = prompt("قيمة عمود 1","");
+      if (col1 === null) return;
+      const col2 = prompt("قيمة عمود 2","");
+      if (col2 === null) return;
+      const col3 = prompt("قيمة عمود 3","");
+      if (col3 === null) return;
+      await fetch('/api/records', {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({col1,col2,col3})
+      });
+      fetchRecords();
+    };
+
+    // initial load
+    fetchRecords();
+  </script>
+</body>
+</html>
